@@ -1,0 +1,28 @@
+name: Promotion smoke test
+on:
+  push:
+    branches: [test/ghcr-promotion]
+    tags: ['test-promotion-*']
+jobs:
+  promote:
+    permissions: {contents: read, packages: write, pull-requests: read}
+    uses: ./.github/workflows/docker.yml
+    with:
+      image: ghcr.io/seiunx-dev/ci-templates-promotion-smoke
+      context: tests/fixtures/docker
+      platforms: linux/amd64,linux/arm64
+      promote-on-tag: true
+      tag-prefix: test-promotion-
+      latest: "false"
+      prepare-command: ${{ startsWith(github.ref, 'refs/tags/') && 'exit 1' || '' }}
+  fallback:
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions: {contents: read, packages: write, pull-requests: read}
+    uses: ./.github/workflows/docker.yml
+    with:
+      image: ghcr.io/seiunx-dev/ci-templates-promotion-fallback-smoke
+      context: tests/fixtures/docker
+      platforms: linux/amd64,linux/arm64
+      promote-on-tag: true
+      tag-prefix: test-promotion-
+      latest: "false"
