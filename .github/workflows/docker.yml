@@ -34,6 +34,9 @@ name: Docker
 
 on:
   workflow_call:
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: false
     inputs:
       image:
         description: Full image name. Empty = ghcr.io/<owner>/<repo> lowercased.
@@ -241,7 +244,23 @@ jobs:
           pattern: ${{ inputs.artifact-name }}
           path: ${{ inputs.artifact-path }}
           merge-multiple: ${{ inputs.artifact-merge }}
-
+      - name: Check Docker Hub credentials
+        id: dockerhub-auth
+        if: steps.paths.outputs.build == 'true'
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        shell: bash
+        run: |
+          if [ -n "$DOCKERHUB_TOKEN" ] && [ -n "$DOCKERHUB_USERNAME" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Log in to Docker Hub
+        if: steps.dockerhub-auth.outputs.available == 'true'
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Prepare build context
         if: steps.paths.outputs.build == 'true' && inputs.prepare-command != ''
         shell: bash
