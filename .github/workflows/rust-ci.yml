@@ -179,9 +179,6 @@ on:
         type: number
         default: 30
 
-    secrets:
-      DOCKERHUB_TOKEN:
-        required: false      
 permissions:
   contents: read
 
@@ -338,11 +335,7 @@ jobs:
     name: Lint
     if: inputs.lint && !inputs.combined && inputs.container != ''
     runs-on: ${{ inputs.runs-on }}
-    container:
-      image: ${{ inputs.container }}
-      credentials:
-        username: ${{ startsWith(inputs.container, 'docker.io/') && secrets.DOCKERHUB_TOKEN != '' && vars.DOCKERHUB_USERNAME || '' }}
-        password: ${{ startsWith(inputs.container, 'docker.io/') && vars.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN || '' }}
+    container: ${{ inputs.container }}
     timeout-minutes: ${{ inputs.lint-timeout-minutes }}
     env: *lint-env
     steps: *lint-steps
@@ -505,19 +498,12 @@ jobs:
     name: Test
     if: inputs.postgres-image != '' || inputs.redis-image != '' || inputs.container != ''
     runs-on: ${{ inputs.runs-on }}
-    container:
-      image: ${{ inputs.container }}
-      credentials:
-        username: ${{ startsWith(inputs.container, 'docker.io/') && secrets.DOCKERHUB_TOKEN != '' && vars.DOCKERHUB_USERNAME || '' }}
-        password: ${{ startsWith(inputs.container, 'docker.io/') && vars.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN || '' }}
+    container: ${{ inputs.container }}
     timeout-minutes: ${{ inputs.test-timeout-minutes }}
     env: *test-env
     services:
       postgres:
         image: ${{ inputs.postgres-image }}
-        credentials:
-          username: ${{ startsWith(inputs.postgres-image, 'docker.io/') && secrets.DOCKERHUB_TOKEN != '' && vars.DOCKERHUB_USERNAME || '' }}
-          password: ${{ startsWith(inputs.postgres-image, 'docker.io/') && vars.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -529,9 +515,6 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
         image: ${{ inputs.redis-image }}
-        credentials:
-          username: ${{ startsWith(inputs.redis-image, 'docker.io/') && secrets.DOCKERHUB_TOKEN != '' && vars.DOCKERHUB_USERNAME || '' }}
-          password: ${{ startsWith(inputs.redis-image, 'docker.io/') && vars.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN || '' }}
         ports:
           - 6379:6379
         options: >-
@@ -570,3 +553,4 @@ jobs:
         run: |
           # shellcheck disable=SC2086
           cargo "+$MSRV" check --locked $CARGO_ARGS
+      
