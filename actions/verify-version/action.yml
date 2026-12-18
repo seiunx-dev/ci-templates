@@ -21,6 +21,14 @@ inputs:
   tag-prefix:
     description: Tag prefix in front of the version (v, engine-v, ...).
     default: v
+  commit-suffix:
+    description: >-
+      'true' also accepts a tag <tag-prefix><manifest version>-<commit>, where <commit> is the
+      first 7 to 40 hex characters of the tagged commit (a test build of an unreleased version
+      from the commit the final tag will later point at). The version output is then
+      <manifest version>-<commit> and prerelease is 'true'. Needs a manifest version without a
+      pre-release part. Default 'false': only <tag-prefix><manifest version> matches.
+    default: "false"
 outputs:
   version:
     description: Version without prefix (e.g. 1.2.3 or 1.2.3-rc.1).
@@ -45,6 +53,7 @@ runs:
         MANIFEST: ${{ inputs.path }}
         EXTRA: ${{ inputs.extra-paths }}
         PREFIX: ${{ inputs.tag-prefix }}
+        COMMIT_SUFFIX: ${{ inputs.commit-suffix }}
       run: |
         set -euo pipefail
         read_version() {
@@ -110,9 +119,24 @@ runs:
               echo "::error file=$extra::version $other differs from $MANIFEST ($version)"; exit 1
             fi
           done <<< "$EXTRA"
+          case "${COMMIT_SUFFIX:-false}" in true|false) ;; *)
+            echo "::error::commit-suffix must be 'true' or 'false', got '$COMMIT_SUFFIX'"; exit 1 ;;
+          esac
           if [ "$is_tag" = true ] && [ "$tag_version" != "$version" ]; then
-            echo "::error::tag $tag does not match $MANIFEST version $version (expected ${PREFIX}${version}). Bump the manifest in a PR before tagging."
-            exit 1
+            suffix="${tag_version#"$version"-}"
+            # <manifest version>-<7..40 lowercase hex chars that start the tagged commit's SHA>,
+            # and not all digits with a leading zero (an invalid semver pre-release identifier).
+            if [ "${COMMIT_SUFFIX:-false}" = true ] && [ "$suffix" != "$tag_version" ] \
+                && [[ "$version" != *-* ]] && [[ "$suffix" =~ ^[0-9a-f]{7,40}$ ]] \
+                && [[ "$GITHUB_SHA" == "$suffix"* ]] && ! [[ "$suffix" =~ ^0[0-9]+$ ]]; then
+              version="$tag_version"
+            elif [ "${COMMIT_SUFFIX:-false}" = true ]; then
+              echo "::error::tag $tag matches neither $MANIFEST version $version (${PREFIX}${version}) nor ${PREFIX}${version}-<first 7+ hex chars of ${GITHUB_SHA}> (commit-suffix). Bump the manifest in a PR before tagging."
+              exit 1
+            else
+              echo "::error::tag $tag does not match $MANIFEST version $version (expected ${PREFIX}${version}). Bump the manifest in a PR before tagging."
+              exit 1
+            fi
           fi
         fi
         prerelease=false; [[ "$version" == *-* ]] && prerelease=true

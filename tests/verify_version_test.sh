@@ -26,8 +26,8 @@ fail=0
 run() {
   local out="$work/out" rc=0
   : > "$out"
-  (cd "$work" && GITHUB_EVENT_NAME=$1 GITHUB_REF_TYPE=$2 GITHUB_REF_NAME=$3 GITHUB_SHA=0123456789abcdef \
-    GITHUB_OUTPUT="$out" SOURCE="${SOURCE:-cargo}" MANIFEST="${MANIFEST:-}" EXTRA="${EXTRA:-}" PREFIX=v \
+  (cd "$work" && GITHUB_EVENT_NAME=$1 GITHUB_REF_TYPE=$2 GITHUB_REF_NAME=$3 GITHUB_SHA=${SHA:-0123456789abcdef} \
+    GITHUB_OUTPUT="$out" SOURCE="${SOURCE:-cargo}" MANIFEST="${MANIFEST:-}" EXTRA="${EXTRA:-}" PREFIX=v COMMIT_SUFFIX="${COMMIT_SUFFIX:-}" \
     bash -e step.sh >/dev/null 2>&1) || rc=$?
   local is_tag tag version
   is_tag=$(sed -n 's/^is-tag=//p' "$out"); tag=$(sed -n 's/^tag=//p' "$out"); version=$(sed -n 's/^version=//p' "$out")
@@ -53,6 +53,22 @@ SOURCE=go WANT_VERSION=2.0.0-rc3 run workflow_dispatch branch main       0 false
 SOURCE=go MANIFEST=other/v.go WANT_VERSION=2.0.0-rc3 run push tag v2.0.0-rc3 0 true v2.0.0-rc3
 SOURCE=go EXTRA=other/v.go WANT_VERSION=2.0.0-rc3 run push tag v2.0.0-rc3 0 true v2.0.0-rc3
 SOURCE=go EXTRA=other/dev.go run push tag v2.0.0-rc3 1 "" ""
+# commit-suffix: <version>-<7+ hex chars starting the tagged commit> is a pre-release of the
+# manifest version; off by default, and never for a manifest pre-release version
+SHA=0b02561fe0 run push tag v1.2.3-0b02561 1 "" ""
+COMMIT_SUFFIX=true SHA=0b02561fe0 WANT_VERSION=1.2.3-0b02561 run push tag v1.2.3-0b02561 0 true v1.2.3-0b02561
+# all digits with a leading zero is not a valid semver pre-release identifier
+COMMIT_SUFFIX=true run push tag v1.2.3-0123456 1 "" ""
+COMMIT_SUFFIX=true WANT_VERSION=1.2.3-0123456789abcdef run push tag v1.2.3-0123456789abcdef 0 true v1.2.3-0123456789abcdef
+COMMIT_SUFFIX=true WANT_VERSION=1.2.3 run push tag v1.2.3 0 true v1.2.3
+COMMIT_SUFFIX=true run push tag v1.2.3-012345 1 "" ""
+COMMIT_SUFFIX=true run push tag v1.2.3-1234567 1 "" ""
+COMMIT_SUFFIX=true run push tag v1.2.3-0123456X 1 "" ""
+COMMIT_SUFFIX=true run push tag v1.2.4-0123456 1 "" ""
+COMMIT_SUFFIX=true SHA=0b02562fe0 run push tag v1.2.3-0b02561 1 "" ""
+COMMIT_SUFFIX=maybe run push tag v1.2.3 1 "" ""
+COMMIT_SUFFIX=true SOURCE=go WANT_VERSION=2.0.0-rc3 run push tag v2.0.0-rc3 0 true v2.0.0-rc3
+COMMIT_SUFFIX=true SOURCE=go run push tag v2.0.0-rc3-0123456 1 "" ""
 # none: the version comes from the tag only
 SOURCE=none WANT_VERSION=3.1.4 run push tag v3.1.4 0 true v3.1.4
 SOURCE=none WANT_VERSION=0.0.0-dev.0123456 run workflow_dispatch branch main 0 false ""

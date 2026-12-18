@@ -27,6 +27,12 @@ on:
       tag-prefix:
         type: string
         default: v
+      commit-suffix:
+        description: >-
+          Also accept a tag <tag-prefix><manifest version>-<first 7+ hex chars of the tagged
+          commit> as a pre-release of the manifest version (see actions/verify-version).
+        type: boolean
+        default: false
       require-check:
         description: Check run that must be green on the tagged commit. Empty = do not wait.
         type: string
@@ -72,6 +78,7 @@ jobs:
           path: ${{ inputs.version-path }}
           extra-paths: ${{ inputs.version-extra-paths }}
           tag-prefix: ${{ inputs.tag-prefix }}
+          commit-suffix: ${{ inputs.commit-suffix }}
       - name: Wait for CI on the tagged commit
         if: steps.v.outputs.is-tag == 'true' && inputs.require-check != ''
         uses: seiunx-dev/ci-templates/actions/wait-for-checks@v1
