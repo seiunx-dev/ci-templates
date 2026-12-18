@@ -2,6 +2,12 @@
 
 本仓库按 [版本策略](README.md#版本策略) 发布：`v1.x.y` 不可变，`v1` 跟随最新的 `v1.x.y`。
 
+## v1.1.15 — 2026-12-19
+
+- `rust-ci.yml`、`go-ci.yml` 新增可选 secret `DOCKERHUB_TOKEN`：传了它且仓库变量 `DOCKERHUB_USERNAME` 非空时，`docker.io/` 开头的 job 容器（`container`）和服务镜像（`postgres-image` / `redis-image`）带 Docker Hub 凭据拉取，避开匿名拉取限额；没传时凭据为空，行为不变。（#30、#31）
+- `docker.yml` 新增可选 secret `DOCKERHUB_TOKEN`，同样配合 `DOCKERHUB_USERNAME` 在构建前登录 Docker Hub。只有真正要构建时才登录：`promote-on-tag` 直接复用已有镜像时，跳过 Docker Hub 登录、准备构建上下文和 QEMU，buildx 用 `docker` 驱动。（#30、#32）
+- `actions/verify-version`、`release-gate.yml` 新增 `commit-suffix`（默认 `false`，行为不变）：为 `true` 时也接受 `v<版本>-<commit>` 形式的预发布 tag，后缀须是被打 tag 的 commit SHA 的 7–40 位小写十六进制前缀；版本号比较照旧只看 `<版本>` 部分。新增对应用例到 `tests/verify_version_test.sh`，README 补充说明。（#34，issue #33）
+
 ## v1.1.14 — 2026-11-18
 
 - `actions/setup-rust`：升级 `Swatinem/rust-cache` 至 v2.9.3，修复缓存清理扫描打包产物的 `tests` 目录时产生的 ENOENT 错误。
