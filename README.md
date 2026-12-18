@@ -37,7 +37,7 @@ Shared reusable GitHub Actions workflows. Call them with `uses: seiunx-dev/ci-te
 | `tests/sonar_args_test.py` | `sonar.yml` 参数构建步骤的单元测试（直接取工作流里的脚本运行） |
 | `tests/docker_retag_test.sh` | `docker-retag.yml` 顺序保护的测试（取工作流里的脚本，桩掉 docker / gh） |
 | `tests/apt_install_test.sh` | `actions/apt-install` 重试和超时的测试（取 action 里的脚本，桩掉 apt-get；需要 GNU `timeout`） |
-| `tests/verify_version_test.sh` | `actions/verify-version` 的事件 / ref 组合测试（只有 tag push 时 `is-tag=true`），以及 `go` / `none` 版本来源 |
+| `tests/verify_version_test.sh` | `actions/verify-version` 的事件 / ref 组合测试（只有 tag push 时 `is-tag=true`），`go` / `none` 版本来源，以及 `commit-suffix` |
 | `tests/wait_for_checks_test.sh` | `actions/wait-for-checks` 的测试（取 action 里的脚本，桩掉 gh / sleep）：只有 `completed success` 放行；`timeout-minutes: 0` 只查一次 |
 | `tests/ci_ok_test.sh` | `actions/ci-ok` 的测试（取 action 里的脚本，桩掉 gh / sleep）：needs 看起来全绿、但 run 里有 cancelled / timed out / failure 的 job 时也失败 |
 
@@ -498,6 +498,7 @@ Job：`Gate`。调用方 job 权限：`contents: read`、`checks: read`。output
 | `version-path` | string | `''` | Manifest path (default per source). |
 | `version-extra-paths` | string | `''` | Other manifests that must carry the same version, one per line. |
 | `tag-prefix` | string | `v` | tag 前缀（v、engine-v ...）。 |
+| `commit-suffix` | boolean | `false` | `true` 时另外接受 `<tag-prefix><manifest 版本>-<被打 tag 的 commit 前 7–40 位 hex>`，作为该版本的预发布（`version` 带后缀，`prerelease=true`）：未发布版本的测试构建，之后正式 tag 打在同一 commit 上。见 `actions/verify-version`。 |
 | `require-check` | string | `CI OK` | Check run that must be green on the tagged commit. Empty = do not wait. |
 | `wait-minutes` | number | `30` | Maximum wait for the check (the job itself times out at 60). `0` = check once and fail at once unless it has already succeeded (no billed wait; tag only after "CI OK" is green, see 约定 "Release 不等 CI"). |
 
@@ -689,6 +690,7 @@ Resolve the release version and, on a tag push, fail unless the tag equals <tag-
 | `path` | `''` | Manifest path. Defaults per source (Cargo.toml, pyproject.toml, package.json, VERSION, version/version.go). |
 | `extra-paths` | `''` | Additional manifests (same source syntax is auto-detected by file name) that must carry the same version, one per line. |
 | `tag-prefix` | `v` | Tag prefix in front of the version (v, engine-v, ...). |
+| `commit-suffix` | `false` | 'true' also accepts a tag <tag-prefix><manifest version>-<commit>, where <commit> is the first 7 to 40 hex characters of the tagged commit (a test build of an unreleased version from the commit the final tag will later point at). The version output is then <manifest version>-<commit> and prerelease is 'true'. Needs a manifest version without a pre-release part. Default 'false': only <tag-prefix><manifest version> matches. |
 
 outputs: `version`, `tag`, `is-tag`, `prerelease`
 
