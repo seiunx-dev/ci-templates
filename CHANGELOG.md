@@ -2,6 +2,10 @@
 
 本仓库按 [版本策略](README.md#版本策略) 发布：`v1.x.y` 不可变，`v1` 跟随最新的 `v1.x.y`。
 
+## v1.1.16 — 2026-12-26
+
+- `rust-ci.yml`：`coverage: true` 时，报告、汇总和 `coverage-fail-under-lines` 现在包含 workspace 的每个成员。之前仓库根目录既是 workspace 又是一个包时，`cargo llvm-cov report` 只统计根包：测试用 `--workspace` 跑了子包，`lcov-rust.info` 里却没有它们，Sonar 和 diff-cover 看不到子包里没测到的代码。只有虚拟 workspace（根目录没有 `[package]`）或单个包的仓库结果不变；`cargo-args` 不带 `--workspace` 时也不变。用到的调用方里有三个会多出子包：Haruki-Sekai-Asset-Updater（总行覆盖率 96.4% → 94.2%，阈值 90）、Haruki-Sekai-API（87.8% → 88.3%，无阈值）、Haruki-Client（无阈值）。新增 `tests/rust_coverage_test.sh` 和 `rust-workspace` fixture。
+
 ## v1.1.15 — 2026-12-19
 
 - `rust-ci.yml`、`go-ci.yml` 新增可选 secret `DOCKERHUB_TOKEN`：传了它且仓库变量 `DOCKERHUB_USERNAME` 非空时，`docker.io/` 开头的 job 容器（`container`）和服务镜像（`postgres-image` / `redis-image`）带 Docker Hub 凭据拉取，避开匿名拉取限额；没传时凭据为空，行为不变。（#30、#31）
