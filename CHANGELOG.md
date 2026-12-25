@@ -4,7 +4,7 @@
 
 ## v1.1.16 — 2026-12-26
 
-- `rust-ci.yml`：`coverage: true` 时，报告、汇总和 `coverage-fail-under-lines` 现在包含 workspace 的每个成员。之前仓库根目录既是 workspace 又是一个包时，`cargo llvm-cov report` 只统计根包：测试用 `--workspace` 跑了子包，`lcov-rust.info` 里却没有它们，Sonar 和 diff-cover 看不到子包里没测到的代码。只有虚拟 workspace（根目录没有 `[package]`）或单个包的仓库结果不变；`cargo-args` 不带 `--workspace` 时也不变。用到的调用方里有三个会多出子包：Haruki-Sekai-Asset-Updater（总行覆盖率 96.4% → 94.2%，阈值 90）、Haruki-Sekai-API（87.8% → 88.3%，无阈值）、Haruki-Client（无阈值）。新增 `tests/rust_coverage_test.sh` 和 `rust-workspace` fixture。
+- `rust-ci.yml`：`coverage: true` 时，报告、汇总和 `coverage-fail-under-lines` 现在包含 workspace 的每个成员。之前仓库根目录既是 workspace 又是一个包时，`cargo llvm-cov report` 只统计根包：测试用 `--workspace` 跑了子包，`lcov-rust.info` 里却没有它们，Sonar 和 diff-cover 看不到子包里没测到的代码。只有虚拟 workspace（根目录没有 `[package]`）或单个包的仓库结果不变；`cargo-args` 里没有 `--workspace` / `--all` 时也不变，用 `--exclude` 排除的包不算进报告。用到的调用方里有三个会多出子包：Haruki-Sekai-Asset-Updater（总行覆盖率 96.4% → 94.2%，阈值 90）、Haruki-Sekai-API（87.8% → 88.3%，无阈值）、Haruki-Client（无阈值）。新增 `tests/rust_coverage_test.sh` 和 `rust-workspace` fixture。
 
 ## v1.1.15 — 2026-12-19
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the "Coverage report" step of rust-ci.yml with a stubbed cargo: with --workspace every
-# member must be named in all reports, with another package selection none.
+# member that is not excluded must be named in all reports, with another selection none.
 #
 #   bash tests/rust_coverage_test.sh
 set -euo pipefail
@@ -44,6 +44,7 @@ all="-p app -p helper-a -p helper-b"
 check "workspace"                --workspace              "" 0 2 "$all"
 check "workspace with threshold" --workspace              90 0 3 "$all"
 check "more arguments"           "--locked --all --tests" "" 0 2 "$all"
+check "excluded members" "--workspace --exclude helper-a --exclude=helper-b" "" 0 2 "-p app"
 check "one package"              "-p app"                 "" 0 2 ""
 check "no package selection"     ""                       90 0 3 ""
 GATE_RC=1 check "below the threshold" --workspace         90 1 3 "$all"

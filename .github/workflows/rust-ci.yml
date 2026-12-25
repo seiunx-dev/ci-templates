@@ -489,12 +489,20 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/coverage"
           # In a workspace with a root package, `report` covers only that package, although the
-          # tests ran with --workspace. It has no --workspace of its own: name every member.
-          pkgs=()
+          # tests ran with --workspace. It has no --workspace of its own: name every member
+          # that cargo-args does not exclude.
+          pkgs=() excluded=" " previous=""
+          for arg in $CARGO_ARGS; do
+            case "$arg" in --exclude=*) excluded+="${arg#*=} " ;; esac
+            [ "$previous" != --exclude ] || excluded+="$arg "
+            previous=$arg
+          done
           case " $CARGO_ARGS " in
             *" --workspace "* | *" --all "*)
               names=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name' | tr -d '\r')
-              while IFS= read -r name; do pkgs+=(-p "$name"); done <<< "$names" ;;
+              while IFS= read -r name; do
+                case "$excluded" in *" $name "*) ;; *) pkgs+=(-p "$name") ;; esac
+              done <<< "$names" ;;
           esac
           report() { cargo llvm-cov report ${pkgs[@]+"${pkgs[@]}"} "$@"; }  # bash 3.2 compatible (macOS)
           report --lcov --output-path "$GITHUB_WORKSPACE/coverage/lcov-rust.info"
