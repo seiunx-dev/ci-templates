@@ -1,0 +1,12 @@
+# A root package with a member: `cargo llvm-cov report` leaves out the member unless it is named.
+[workspace]
+members = [".", "crates/helper"]
+
+[package]
+name = "rust-workspace"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+helper = { path = "crates/helper" }

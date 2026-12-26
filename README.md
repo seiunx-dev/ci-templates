@@ -227,14 +227,14 @@ jobs:
 
 - actionlint + shellcheck 检查所有工作流；`tools/check_callers.py` 解析所有 YAML 并检查本仓库内的调用；
 - 以 `./.github/workflows/x.yml` 调用本 commit 的模板，跑 `tests/fixtures/` 下的最小项目：
-  - rust-ci：Windows、macOS、Linux + Postgres + coverage + MSRV、Debian 容器 + Redis（服务通过服务名访问）、`combined` + `actionlint` + `debuginfo`（测试检查 lint 已在同一 job 里跑过、debuginfo 变量已导出）；
+  - rust-ci：Windows、macOS、Linux + Postgres + coverage + MSRV、带子包的 workspace（主包 0 %，加上子包才过阈值）、Debian 容器 + Redis（服务通过服务名访问）、`combined` + `actionlint` + `debuginfo`（测试检查 lint 已在同一 job 里跑过、debuginfo 变量已导出）；
   - python-uv-ci：3.12/3.13 矩阵 + Redis + `uv build`；`combined` + `actionlint`（lint 只在第一个 leg）；go-ci：Postgres + 覆盖率阈值（构建缓存的裁剪和 `-coverpkg` 覆盖率合并由 `tests/go_cache_test.sh` 用真实 Go 工具链覆盖，自测的 go job 只在 push main 时走保存 / 裁剪路径）；node-ci：npm、bun + 覆盖率、e2e（等 Check 的 `E2E` 和带 `e2e-events` / `e2e-paths` / npm fetch 参数的 `E2E (parallel)`，后者也走 `npm-audit: false` 的 `npm ci`）；
   - 服务测试会真的连一次端口，并断言 `image: ''` 的那个服务没有启动；
   - sonar：不传 token，验证跳过路径是绿的；release-gate：dry run；
   - rust-release：cargo（linux/macOS/Windows）+ zigbuild（glibc 2.17），随后检查产物文件名、tar.gz/zip、dir/flat 布局、额外文件和 glibc 符号版本；
   - docker：PR 上构建 amd64 + arm64（不推送；用 registry 缓存，覆盖只读登录和 pr-paths 过滤）；PR 的 docker job 设 `build-record: false`、push 的 docker job 用默认值（本仓库 public，即上传），随后检查 PR run 没有、push / dispatch run 有 `.dockerbuild` 构件；push main 和 workflow_dispatch 时走 `defer-moving-tags` 推送路径，镜像是一次性的 `ghcr.io/seiunx-dev/ci-templates-selftest`：先检查 `:sha-*` 已推、分支 tag 没动，过一个替身 "CI OK" job，再用 `docker-retag.yml` 移分支 tag，最后检查分支 tag 指向同一个 digest（没有重建）；pages：只构建（`deploy: false`）。
   - sonar：`tests/sonar_args_test.py` 单元测试参数构建（multicriteria 合并、properties 语法、`project-version: auto`、report paths）。
-- 不在自测里跑：`gh-release.yml`（会建 release）、`maturin-wheels.yml`（慢，由首个试点仓库覆盖）、`go-release.yml`（需要 go.mod 在仓库根目录）、docker 的 promote 路径。`docker-retag.yml` 的顺序保护（tag 指向更旧 / 更新 / 同一 commit、并发覆盖后重写、关闭检查）由 `tests/docker_retag_test.sh` 用桩掉的 docker / gh 覆盖；`verify-version` 的事件 / ref 组合（只有 tag push 发布）由 `tests/verify_version_test.sh` 覆盖；`wait-for-checks` 的放行条件（只有 `completed success`）和 `timeout-minutes: 0` 只查一次（只重试 API 错误，最多 3 次）由 `tests/wait_for_checks_test.sh` 用桩掉的 gh 覆盖；`actions/ci-ok` 的判定（needs、run 里被取消 / 超时 / 失败的 job、`ignore-jobs`、API 重试）由 `tests/ci_ok_test.sh` 用桩掉的 gh 覆盖，自测自己的 `CI OK` 也用本 commit 的 `./actions/ci-ok`；`actions/apt-install` 的重试、网络阶段超时（卡住的 update / 下载被杀掉重试，解包不受限）由 `tests/apt_install_test.sh` 用桩掉的 apt-get 覆盖。node-ci `e2e-paths` 的 diff（PR merge commit、多提交 push、各种照跑的情况）由 `tests/node_e2e_paths_test.sh` 在临时 git 仓库里覆盖，它也检查两个 E2E 变体的步骤相同。`maturin-wheels.yml` 冒烟测试的 `test` 条件由 `maturin-test-guard` job 在 GitHub 上对 `test` 缺省 / false / true 求值，`tests/maturin_test_guard_test.py` 检查两处用的是同一个表达式，并禁止表达式与裸 `true` / `false` 比较（缺省的 key 是 null，null == false）。
+- 不在自测里跑：`gh-release.yml`（会建 release）、`maturin-wheels.yml`（慢，由首个试点仓库覆盖）、`go-release.yml`（需要 go.mod 在仓库根目录）、docker 的 promote 路径。`docker-retag.yml` 的顺序保护（tag 指向更旧 / 更新 / 同一 commit、并发覆盖后重写、关闭检查）由 `tests/docker_retag_test.sh` 用桩掉的 docker / gh 覆盖；`verify-version` 的事件 / ref 组合（只有 tag push 发布）由 `tests/verify_version_test.sh` 覆盖；`wait-for-checks` 的放行条件（只有 `completed success`）和 `timeout-minutes: 0` 只查一次（只重试 API 错误，最多 3 次）由 `tests/wait_for_checks_test.sh` 用桩掉的 gh 覆盖；`actions/ci-ok` 的判定（needs、run 里被取消 / 超时 / 失败的 job、`ignore-jobs`、API 重试）由 `tests/ci_ok_test.sh` 用桩掉的 gh 覆盖，自测自己的 `CI OK` 也用本 commit 的 `./actions/ci-ok`；`actions/apt-install` 的重试、网络阶段超时（卡住的 update / 下载被杀掉重试，解包不受限）由 `tests/apt_install_test.sh` 用桩掉的 apt-get 覆盖。rust-ci 覆盖率报告点名 workspace 的每个成员（以及 `cargo-args` 只选部分包时保持原样）由 `tests/rust_coverage_test.sh` 用桩掉的 cargo 覆盖。node-ci `e2e-paths` 的 diff（PR merge commit、多提交 push、各种照跑的情况）由 `tests/node_e2e_paths_test.sh` 在临时 git 仓库里覆盖，它也检查两个 E2E 变体的步骤相同。`maturin-wheels.yml` 冒烟测试的 `test` 条件由 `maturin-test-guard` job 在 GitHub 上对 `test` 缺省 / false / true 求值，`tests/maturin_test_guard_test.py` 检查两处用的是同一个表达式，并禁止表达式与裸 `true` / `false` 比较（缺省的 key 是 null，null == false）。
 
 ## 迁移前检查
 
@@ -297,7 +297,7 @@ Jobs：`Lint`（fmt + 每个 feature set 跑 clippy `-D warnings`；`lint: false
 | `extra-lint-command` | string | `''` | Shell run at the end of the lint job (e.g. a wasm32 check, cargo doc, cargo audit). |
 | `fmt` | boolean | `true` | Run cargo fmt --check. |
 | `lint` | boolean | `true` | Run the lint job (fmt, clippy, extra-lint-command). false = test job only, for an extra call on another OS whose code is already linted by the main call. |
-| `coverage` | boolean | `false` | Run tests under cargo-llvm-cov and upload coverage/lcov-rust.info. |
+| `coverage` | boolean | `false` | Run tests under cargo-llvm-cov and upload coverage/lcov-rust.info. With --workspace in cargo-args (the default) the report has every workspace member. |
 | `coverage-fail-under-lines` | string | `''` | Minimum line coverage percentage (empty = no gate). |
 | `cargo-llvm-cov-version` | string | `0.9.0` | cargo-llvm-cov version installed by taiki-e/install-action. |
 | `msrv` | string | `''` | If set (e.g. 1.85), an extra job runs `cargo check --locked` on that toolchain. |

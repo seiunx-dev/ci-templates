@@ -91,7 +91,7 @@ on:
         type: boolean
         default: true
       coverage:
-        description: Run tests under cargo-llvm-cov and upload coverage/lcov-rust.info.
+        description: Run tests under cargo-llvm-cov and upload coverage/lcov-rust.info. With --workspace in cargo-args (the default) the report has every workspace member.
         type: boolean
         default: false
       coverage-fail-under-lines:
@@ -483,13 +483,31 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.working-directory }}
         env:
+          CARGO_ARGS: ${{ inputs.cargo-args }}
           FAIL_UNDER: ${{ inputs.coverage-fail-under-lines }}
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/coverage"
-          cargo llvm-cov report --lcov --output-path "$GITHUB_WORKSPACE/coverage/lcov-rust.info"
-          cargo llvm-cov report --summary-only | tail -n 3
-          if [ -n "$FAIL_UNDER" ]; then cargo llvm-cov report --summary-only --fail-under-lines "$FAIL_UNDER" > /dev/null; fi
+          # In a workspace with a root package, `report` covers only that package, although the
+          # tests ran with --workspace. It has no --workspace of its own: name every member
+          # that cargo-args does not exclude.
+          pkgs=() excluded=" " previous=""
+          for arg in $CARGO_ARGS; do
+            case "$arg" in --exclude=*) excluded+="${arg#*=} " ;; esac
+            [ "$previous" != --exclude ] || excluded+="$arg "
+            previous=$arg
+          done
+          case " $CARGO_ARGS " in
+            *" --workspace "* | *" --all "*)
+              names=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name' | tr -d '\r')
+              while IFS= read -r name; do
+                case "$excluded" in *" $name "*) ;; *) pkgs+=(-p "$name") ;; esac
+              done <<< "$names" ;;
+          esac
+          report() { cargo llvm-cov report ${pkgs[@]+"${pkgs[@]}"} "$@"; }  # bash 3.2 compatible (macOS)
+          report --lcov --output-path "$GITHUB_WORKSPACE/coverage/lcov-rust.info"
+          report --summary-only | tail -n 3
+          if [ -n "$FAIL_UNDER" ]; then report --summary-only --fail-under-lines "$FAIL_UNDER" > /dev/null; fi
       - name: Upload coverage
         if: inputs.coverage
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
