@@ -1,5 +1,7 @@
 # Reusable Rust release build: one job per target, packaged as tar.gz (zip for Windows)
 # and uploaded as artifact `release-<label>` (retention 1 day; gh-release.yml attaches it).
+# `private-files` uploads build outputs that must not reach users as artifact `private-<label>`:
+# they stay out of the archive, of `bin-<label>` and of the release.
 # Builds run on tag pushes (and on workflow_dispatch dry runs), not on every main push.
 #
 # `targets` is a JSON list. Each entry:
@@ -142,6 +144,18 @@ on:
         description: Also upload raw binaries as artifact bin-<label> (e.g. for a thin Docker image built from them).
         type: boolean
         default: false
+      private-files:
+        description: >-
+          Paths uploaded as artifact private-<label>, one per line (files or directories), for build
+          outputs that must not ship: never added to the archive, to bin-<label> or to a release.
+          Every listed path must exist. Whoever can read the repository can download an artifact,
+          so encrypt anything secret before listing it.
+        type: string
+        default: ""
+      private-retention-days:
+        description: Days the private-<label> artifact is kept.
+        type: number
+        default: 1
       fail-fast:
         description: Cancel the other targets as soon as one fails (default false = every target finishes).
         type: boolean
@@ -355,4 +369,31 @@ jobs:
           name: bin-${{ matrix.label }}
           path: dist-bin/
           retention-days: 1
+          if-no-files-found: error
+      # upload-artifact only fails when nothing at all matches: a build that produced one of two
+      # listed files would pass. Each path is checked here instead.
+      - name: Check private files
+        if: inputs.private-files != ''
+        shell: bash
+        env:
+          PRIVATE_FILES: ${{ inputs.private-files }}
+        run: |
+          missing=0
+          while IFS= read -r path; do
+            path="${path#"${path%%[![:space:]]*}"}"; path="${path%"${path##*[![:space:]]}"}"
+            [ -n "$path" ] || continue
+            if [ -d "$path" ] && [ -z "$(ls -A "$path")" ]; then
+              echo "::error::private-files: $path is an empty directory"; missing=1
+            elif [ ! -e "$path" ]; then
+              echo "::error::private-files: $path does not exist"; missing=1
+            fi
+          done <<< "$PRIVATE_FILES"
+          exit "$missing"
+      - name: Upload private files
+        if: inputs.private-files != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: private-${{ matrix.label }}
+          path: ${{ inputs.private-files }}
+          retention-days: ${{ inputs.private-retention-days }}
           if-no-files-found: error

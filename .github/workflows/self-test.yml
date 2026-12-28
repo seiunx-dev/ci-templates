@@ -78,6 +78,8 @@ jobs:
         run: bash tests/node_e2e_paths_test.sh
       - name: rust-ci coverage report names every member of a workspace, against a stubbed cargo
         run: bash tests/rust_coverage_test.sh
+      - name: rust-release checks every path listed in private-files
+        run: bash tests/private_files_test.sh
 
   # rust-ci has two variants of each job: the plain one (no services:/container: keys) runs on
   # Windows/macOS; the services/container one only on Linux.
@@ -457,6 +459,10 @@ jobs:
       extra-files: |
         LICENSE
         tests/fixtures/rust-min/Cargo.toml=>docs/Cargo.toml
+      # A file and a directory: uploaded as private-<label>, in no archive.
+      private-files: |
+        tests/fixtures/rust-min/Cargo.lock
+        tests/fixtures/rust-min/src
       targets: >-
         [{"label":"linux-x64","os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu"},
          {"label":"linux-x64-glibc217","os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu.2.17","builder":"zigbuild"},
@@ -477,6 +483,26 @@ jobs:
           pattern: release-*
           path: assets
           merge-multiple: true
+      # Not merged: one directory per private-<label> artifact.
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: private-*
+          path: private
+      - name: Inspect private files
+        run: |
+          set -euo pipefail
+          for label in linux-x64 linux-x64-glibc217 macos-arm64 windows-x64; do
+            found=$(cd "private/private-$label" && find . -type f | sort | tr '\n' ' ')
+            echo "private-$label: $found"
+            [ "$found" = "./Cargo.lock ./src/lib.rs ./src/main.rs " ]
+          done
+          # nothing private in what users download
+          for archive in assets/*.tar.gz; do
+            if tar -tzf "$archive" | grep -E 'Cargo\.lock|main\.rs'; then echo "::error::private file in $archive"; exit 1; fi
+          done
+          for archive in assets/*.zip; do
+            if unzip -Z1 "$archive" | grep -E 'Cargo\.lock|main\.rs'; then echo "::error::private file in $archive"; exit 1; fi
+          done
       - name: Inspect archives
         env:
           VERSION: ${{ needs.gate.outputs.version }}

@@ -506,7 +506,7 @@ outputs: `version`, `tag`, `is-tag`, `prerelease`
 
 ### `rust-release.yml` — Rust release
 
-Job：`Build <label>`（每个 target 一个）。产物：构件 `release-<label>`（`<asset>.tar.gz` 或 `.zip`），可选 `bin-<label>`。`targets` 每项字段：`label`、`os`、`target`（必填），`builder`（cargo / zigbuild / cross / ndk）、`bins`、`features`、`files`、`extra-files`、`format`、`layout`、`apt`。
+Job：`Build <label>`（每个 target 一个）。产物：构件 `release-<label>`（`<asset>.tar.gz` 或 `.zip`），可选 `bin-<label>`、`private-<label>`（`private-files` 列出的路径：不进压缩包、不进 `bin-<label>`，`gh-release.yml` 的默认 `artifact-pattern` 也取不到它；能读仓库的人都能下载构件，秘密要先加密）。`targets` 每项字段：`label`、`os`、`target`（必填），`builder`（cargo / zigbuild / cross / ndk）、`bins`、`features`、`files`、`extra-files`、`format`、`layout`、`apt`。
 
 | input | 类型 | 默认 | 说明 |
 |---|---|---|---|
@@ -535,6 +535,8 @@ Job：`Build <label>`（每个 target 一个）。产物：构件 `release-<labe
 | `asset-name` | string | `{name}-{version}-{label}` | Archive name template: {name} {version} {tag} {label} {target}. |
 | `layout` | string | `dir` | dir (files under a top-level folder) \| flat (files at archive root) |
 | `upload-binaries` | boolean | `false` | Also upload raw binaries as artifact bin-<label> (e.g. for a thin Docker image built from them). |
+| `private-files` | string | `''` | Paths uploaded as artifact private-<label>, one per line (files or directories), for build outputs that must not ship: never added to the archive, to bin-<label> or to a release. Every listed path must exist. Whoever can read the repository can download an artifact, so encrypt anything secret before listing it. |
+| `private-retention-days` | number | `1` | Days the private-<label> artifact is kept. |
 | `fail-fast` | boolean | `false` | Cancel the other targets as soon as one fails (default false = every target finishes). 一个 target 失败时 gh-release 本来就发不出去（它要全部构件），私有仓库设 `true` 可以省掉其余 target（尤其是按 10 倍计费的 macOS）的分钟数；代价是 dry run 里看不到其余 target 的结果。 |
 | `timeout-minutes` | number | `60` | job 超时（分钟）。 |
 
