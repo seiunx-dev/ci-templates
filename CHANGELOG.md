@@ -2,6 +2,11 @@
 
 本仓库按 [版本策略](README.md#版本策略) 发布：`v1.x.y` 不可变，`v1` 跟随最新的 `v1.x.y`。
 
+## v1.1.17 — 2026-12-29
+
+- `rust-release.yml` 新增 `private-files`（默认空，行为不变）和 `private-retention-days`（默认 1）：列出的文件或目录在构建后作为构件 `private-<label>` 上传，用于不该随发布物分发的构建产出。它们不进压缩包、不进 `bin-<label>`；构件名不以 `release-` 开头，所以按 `release-*` 收集构件的 `gh-release.yml` 调用不会把它们附到 release 上。列出的路径必须存在、目录不能为空，否则该 target 的构建失败。能读仓库的人都能下载构件，所以其中的秘密要在列出之前自己加密。（#37）
+- 自测：dry run 列出一个文件和一个目录，并检查 `private-<label>` 的内容、压缩包和 `bin-<label>` 里没有它们；新增 `tests/private_files_test.sh`。（#37）
+
 ## v1.1.16 — 2026-12-26
 
 - `rust-ci.yml`：`coverage: true` 时，报告、汇总和 `coverage-fail-under-lines` 现在包含 workspace 的每个成员。之前仓库根目录既是 workspace 又是一个包时，`cargo llvm-cov report` 只统计根包：测试用 `--workspace` 跑了子包，`lcov-rust.info` 里却没有它们，Sonar 和 diff-cover 看不到子包里没测到的代码。只有虚拟 workspace（根目录没有 `[package]`）或单个包的仓库结果不变；`cargo-args` 里没有 `--workspace` / `--all` 时也不变，用 `--exclude` 排除的包不算进报告。用到的调用方里有三个会多出子包：Haruki-Sekai-Asset-Updater（总行覆盖率 96.4% → 94.2%，阈值 90）、Haruki-Sekai-API（87.8% → 88.3%，无阈值）、Haruki-Client（无阈值）。新增 `tests/rust_coverage_test.sh` 和 `rust-workspace` fixture。
